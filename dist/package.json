@@ -1,0 +1,13 @@
+{
+  "name": "eos-personal-site",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Eos 个人全能站：原生前端 + Node.js 20 后端（静态托管、留言板、访问统计、短链服务）",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

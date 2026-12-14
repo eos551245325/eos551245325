@@ -397,8 +397,8 @@
     <div class="container">
       <header class="section-head reveal">
         <p class="eyebrow">06 / 工具箱</p>
-        <h2>三个开箱即用的小工具</h2>
-        <p class="section-sub">全部在浏览器本地运行，不上传任何数据。挑一个试试。</p>
+        <h2>不止三个，是一整座工具库</h2>
+        <p class="section-sub">精选三个常用工具，外加 100+ 个搜索即用的网页工具。全部在浏览器本地运行，不上传任何数据。</p>
       </header>
 
       <div class="toolbox reveal">
@@ -457,10 +457,58 @@
           <div class="palette" id="palette"></div>
         </div>
       </div>
+
+      <div class="tool-library" id="toolLibrary">
+        <div class="library-head">
+          <div>
+            <span class="bento-label">LOCAL TOOL LIBRARY</span>
+            <h3><span id="toolTotal">100+</span> 个工具，搜索即用</h3>
+          </div>
+          <p>文本、开发、数学、时间、生活、换算、颜色和随机生成，无需安装。</p>
+        </div>
+        <div class="library-toolbar">
+          <label class="library-search" for="toolSearch">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+            <input id="toolSearch" type="search" placeholder="搜索工具，例如：JSON、Base64、BMI、时间戳…" autocomplete="off" />
+          </label>
+          <button class="library-fav-filter" id="toolFavOnly" type="button" aria-pressed="false">只看收藏</button>
+        </div>
+        <div class="library-cats" id="toolCats" role="group" aria-label="工具分类"></div>
+        <div class="library-meta"><span id="toolResult">正在加载工具…</span><span>输入内容即时计算 · 收藏保存在本机</span></div>
+        <div class="tool-grid" id="toolGrid"></div>
+        <p class="library-empty" id="toolEmpty" hidden>没有找到匹配的工具，换个关键词试试。</p>
+      </div>
+
+      <dialog class="tool-dialog" id="toolDialog" aria-labelledby="toolDialogTitle">
+        <div class="tool-dialog-head">
+          <div>
+            <span class="tool-dialog-cat" id="toolDialogCat"></span>
+            <h3 id="toolDialogTitle">工具</h3>
+            <p id="toolDialogDesc"></p>
+          </div>
+          <div class="tool-dialog-actions">
+            <button class="icon-btn" id="toolFavorite" type="button" aria-label="收藏工具" aria-pressed="false">☆</button>
+            <button class="icon-btn" id="toolClose" type="button" aria-label="关闭">×</button>
+          </div>
+        </div>
+        <form id="toolForm" class="tool-form">
+          <div class="tool-fields" id="toolFields"></div>
+          <div class="tool-form-actions">
+            <button class="btn btn-primary" type="submit">计算 / 转换</button>
+            <button class="btn btn-ghost" id="toolReset" type="button">重置</button>
+          </div>
+        </form>
+        <div class="tool-result-wrap">
+          <div class="tool-result-head"><span>结果</span><span id="toolResultState">等待输入</span></div>
+          <pre class="tool-output" id="toolOutput" tabindex="0">—</pre>
+          <div class="tool-result-actions">
+            <button class="btn btn-ghost" id="toolCopy" type="button">复制结果</button>
+            <button class="btn btn-ghost" id="toolDownload" type="button">下载 TXT</button>
+          </div>
+        </div>
+      </dialog>
     </div>
   </section>
-
-  <!-- Notes -->
   <section id="notes" class="section">
     <div class="container">
       <header class="section-head reveal">
@@ -686,5 +734,6 @@
 <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
 <script src="app.js"></script>
+<script src="toolbox.js"></script>
 </body>
 </html>
