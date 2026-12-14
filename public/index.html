@@ -7,6 +7,8 @@
 <meta name="description" content="Eos 的个人全能站：个人介绍、技能栈、作品集、效率工具箱与随笔。" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Ctext x='50' y='68' font-size='56' font-family='Arial' font-weight='bold' fill='%230a0a12' text-anchor='middle'%3EE%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#7c5cff" />
 </head>
 <body>
 
@@ -22,6 +24,7 @@
       <span class="logo-text">Eos<em>.space</em></span>
     </a>
     <nav class="nav-links" id="navLinks" aria-label="主导航">
+      <a href="#overview">概览</a>
       <a href="#about">关于</a>
       <a href="#skills">技能</a>
       <a href="#projects">项目</a>
@@ -32,6 +35,12 @@
       <a href="#contact">联系</a>
     </nav>
     <div class="nav-actions">
+      <button class="icon-btn sound-btn" id="soundToggle" type="button" aria-label="环境音" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 9.5h3l5-4v13l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>
+        </svg>
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
       <button class="cmd-btn" id="cmdBtn" type="button" aria-label="打开命令面板">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
         <span>搜索</span><kbd>⌘K</kbd>
@@ -110,10 +119,63 @@
   </section>
 
   <!-- About -->
+  <!-- Overview / Bento -->
+  <section id="overview" class="section section-bento">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="eyebrow">01 / 概览</p>
+        <h2>一屏看完这个站</h2>
+        <p class="section-sub">服务端心跳、访客热度、最近更新和几个入口，从这里一眼扫完。</p>
+      </header>
+
+      <div class="bento">
+        <article class="bento-card span-2 reveal" id="bentoStatus">
+          <div class="bento-top">
+            <span class="bento-label">服务端心跳</span>
+            <span class="be-live" id="bentoLive">连接中</span>
+          </div>
+          <div class="bento-metrics">
+            <div><b id="bUptime">--</b><span>运行时长</span></div>
+            <div><b id="bOnline">--</b><span>当前在线</span></div>
+            <div><b id="bToday">--</b><span>今日访问</span></div>
+          </div>
+          <p class="bento-note" id="bNote">数据来自 /api/status</p>
+        </article>
+
+        <article class="bento-card span-2 reveal" id="bentoHeat">
+          <div class="bento-top">
+            <span class="bento-label">最近 30 天访问</span>
+            <span class="bento-tag" id="bHeatTotal">--</span>
+          </div>
+          <div class="heat-grid" id="heatGrid" aria-label="最近 30 天访问热力图"></div>
+          <p class="bento-note">越亮表示当天访客越多</p>
+        </article>
+
+        <article class="bento-card reveal">
+          <span class="bento-label">提瓦特星球</span>
+          <b class="bento-big">2,436</b>
+          <p class="bento-note">锚点 / 神像 / 秘境 / 神瞳 / 地灵龛</p>
+          <a class="bento-link" href="#planet">进入星球 →</a>
+        </article>
+
+        <article class="bento-card span-2 reveal" id="bentoNotes">
+          <span class="bento-label">最近随笔</span>
+          <ul class="bento-list" id="bentoNotesList"></ul>
+        </article>
+
+        <article class="bento-card reveal" id="bentoSound">
+          <span class="bento-label">环境音</span>
+          <p class="bento-note">用 Web Audio 实时合成，没有一个音频文件。</p>
+          <button class="bento-btn" id="bentoSoundBtn" type="button" aria-pressed="false">开启环境音</button>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section id="about" class="section">
     <div class="container">
       <header class="section-head reveal">
-        <p class="eyebrow">01 / 关于</p>
+        <p class="eyebrow">02 / 关于</p>
         <h2>用工程思维，做有温度的产品</h2>
         <p class="section-sub">我相信好产品 = 清晰的逻辑 + 恰到好处的设计 + 可持续的工程实现。</p>
       </header>
@@ -163,7 +225,7 @@
   <section id="skills" class="section">
     <div class="container">
       <header class="section-head reveal">
-        <p class="eyebrow">02 / 技能</p>
+        <p class="eyebrow">03 / 技能</p>
         <h2>一套能独立完成产品的技术栈</h2>
         <p class="section-sub">从界面到部署链路，尽量保持简单、可靠、可替换。</p>
       </header>
@@ -212,7 +274,7 @@
   <section id="projects" class="section">
     <div class="container">
       <header class="section-head reveal">
-        <p class="eyebrow">03 / 项目</p>
+        <p class="eyebrow">04 / 项目</p>
         <h2>近期在做的一些东西</h2>
         <p class="section-sub">挑选了几个能代表工作方式的项目，覆盖产品、数据与工具。</p>
       </header>
@@ -261,7 +323,7 @@
   <section id="planet" class="section section-planet">
     <div class="container">
       <header class="section-head reveal">
-        <p class="eyebrow">04 / 星球</p>
+        <p class="eyebrow">05 / 星球</p>
         <h2>提瓦特星球 · 可缩放的 3D 世界</h2>
         <p class="section-sub">拖拽旋转、滚轮或双指缩放，一路推到地表。除了真实大地图投影，球面上还标了 2,400+ 个提瓦特点位：传送锚点、七天神像、秘境、神瞳与地灵龛，可按类型筛选，点击点位直接定位。不支持 WebGL 时自动切换静态视图。</p>
       </header>
@@ -334,7 +396,7 @@
   <section id="toolbox" class="section">
     <div class="container">
       <header class="section-head reveal">
-        <p class="eyebrow">05 / 工具箱</p>
+        <p class="eyebrow">06 / 工具箱</p>
         <h2>三个开箱即用的小工具</h2>
         <p class="section-sub">全部在浏览器本地运行，不上传任何数据。挑一个试试。</p>
       </header>
@@ -402,7 +464,7 @@
   <section id="notes" class="section">
     <div class="container">
       <header class="section-head reveal">
-        <p class="eyebrow">06 / 随笔</p>
+        <p class="eyebrow">07 / 随笔</p>
         <h2>写下来，才算真的想清楚</h2>
         <p class="section-sub">关于效率、工程与设计的一些记录。</p>
       </header>
@@ -442,7 +504,7 @@
   <section class="section">
     <div class="container">
       <header class="section-head reveal">
-        <p class="eyebrow">07 / 经历</p>
+        <p class="eyebrow">08 / 经历</p>
         <h2>一路走来的几个节点</h2>
       </header>
       <ol class="timeline">
@@ -482,7 +544,7 @@
   <section id="backend" class="section section-backend">
     <div class="container">
       <header class="section-head reveal">
-        <p class="eyebrow">08 / 后端</p>
+        <p class="eyebrow">09 / 后端</p>
         <h2>不再只有前端，站点有了真正的服务端</h2>
         <p class="section-sub">
           同一份页面现在跑在 Node.js 20 进程里：静态资源带 ETag 与 gzip，留言、访客统计与短链由服务端 API 处理，
@@ -573,7 +635,7 @@
   <section id="contact" class="section section-contact">
     <div class="container">
       <div class="contact-card reveal">
-        <p class="eyebrow">09 / 联系</p>
+        <p class="eyebrow">10 / 联系</p>
         <h2>有想法？坐下来聊聊</h2>
         <p class="section-sub">无论是产品合作、技术咨询，还是单纯想交换一下工具清单，都欢迎来信。</p>
         <div class="contact-actions">

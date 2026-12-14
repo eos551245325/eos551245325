@@ -1,0 +1,19 @@
+{
+  "name": "Eos · 个人全能站",
+  "short_name": "Eos",
+  "description": "作品、技能、提瓦特星球与随手可用的小工具",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#08080f",
+  "theme_color": "#7c5cff",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/icons/oculus.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -777,6 +777,7 @@
     { group: "跳转", label: "技能栈", hint: "#skills", kw: "skills 技能 技术", run: function () { gotoSection("skills"); } },
     { group: "跳转", label: "项目作品", hint: "#projects", kw: "projects 项目 作品", run: function () { gotoSection("projects"); } },
     { group: "跳转", label: "提瓦特星球", hint: "#planet", kw: "planet 星球 提瓦特 原神 3d", run: function () { gotoSection("planet"); } },
+    { group: "跳转", label: "概览", hint: "#overview", kw: "overview 概览 首页 仪表盘 bento", run: function () { gotoSection("overview"); } },
     { group: "跳转", label: "工具箱", hint: "#toolbox", kw: "tools 工具 效率", run: function () { gotoSection("toolbox"); } },
     { group: "跳转", label: "后端实验室", hint: "#backend", kw: "backend 后端 api 服务 接口 留言板 短链", run: function () { gotoSection("backend"); } },
     { group: "跳转", label: "随笔文章", hint: "#notes", kw: "notes 文章 博客", run: function () { gotoSection("notes"); } },
@@ -2997,4 +2998,213 @@
   }, 20000);
 
   setInterval(tickServerTime, 1000);
+})();
+
+/* ============================================================
+   概览 Bento：服务端心跳 / 30 天热力图 / 最近随笔
+   + 环境音（Web Audio 实时合成）
+   + Service Worker 离线缓存
+   ============================================================ */
+(function () {
+  "use strict";
+
+  /* ---------------- 服务端心跳 ---------------- */
+  var section = document.getElementById("overview");
+  var bUptime = document.getElementById("bUptime");
+  var bOnline = document.getElementById("bOnline");
+  var bToday = document.getElementById("bToday");
+  var bNote = document.getElementById("bNote");
+  var bentoLive = document.getElementById("bentoLive");
+
+  function formatUptime(sec) {
+    if (sec < 60) return sec + " 秒";
+    if (sec < 3600) return Math.floor(sec / 60) + " 分钟";
+    if (sec < 86400) return Math.floor(sec / 3600) + " 小时";
+    return Math.floor(sec / 86400) + " 天";
+  }
+
+  function loadStatus() {
+    return fetch("/api/status", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (json) {
+        if (!json || json.ok !== true) throw new Error("bad");
+        var d = json.data;
+        if (bUptime) bUptime.textContent = formatUptime(d.uptimeSeconds);
+        if (bOnline) bOnline.textContent = String(d.online);
+        if (bToday) bToday.textContent = String(d.today);
+        if (bentoLive) {
+          bentoLive.classList.remove("off");
+          bentoLive.classList.add("on");
+          bentoLive.textContent = "在线";
+        }
+        if (bNote) bNote.textContent = "Node " + String(d.node).replace(/^v/, "") + " · 累计 " + d.visits + " 位访客";
+      })
+      .catch(function () {
+        if (bentoLive) {
+          bentoLive.classList.remove("on");
+          bentoLive.classList.add("off");
+          bentoLive.textContent = "离线";
+        }
+      });
+  }
+
+  /* ---------------- 30 天热力图 ---------------- */
+  var heatGrid = document.getElementById("heatGrid");
+  var heatTotal = document.getElementById("bHeatTotal");
+
+  function loadHeat() {
+    if (!heatGrid) return;
+    fetch("/api/heatmap", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (json) {
+        if (!json || json.ok !== true) return;
+        var days = json.data.days || [];
+        var max = 1;
+        days.forEach(function (d) { if (d.n > max) max = d.n; });
+        heatGrid.textContent = "";
+        days.forEach(function (item) {
+          var cell = document.createElement("span");
+          cell.className = "heat-cell";
+          var k = item.n === 0 ? 0 : 0.18 + 0.72 * (item.n / max);
+          cell.style.background = item.n === 0
+            ? "rgba(124, 92, 255, 0.09)"
+            : "rgba(124, 92, 255, " + k.toFixed(2) + ")";
+          cell.title = item.d + " · " + item.n + " 位访客";
+          if (item.n > 0) cell.style.boxShadow = "0 0 10px rgba(124,92,255," + (k * 0.5).toFixed(2) + ")";
+          heatGrid.appendChild(cell);
+        });
+        if (heatTotal) heatTotal.textContent = "合计 " + json.data.total;
+      })
+      .catch(function () {});
+  }
+
+  /* ---------------- 最近随笔（从页面内容取，避免重复维护） ---------------- */
+  var noteList = document.getElementById("bentoNotesList");
+  if (noteList) {
+    var notes = document.querySelectorAll("#notes .note");
+    Array.prototype.slice.call(notes, 0, 3).forEach(function (note) {
+      var title = note.querySelector("h3");
+      var date = note.querySelector(".note-date");
+      if (!title) return;
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = note.getAttribute("href") || "#notes";
+      var t = document.createElement("time");
+      var stamp = date ? (date.querySelector("span") || date) : null;
+      t.textContent = stamp ? stamp.textContent.trim() : "";
+      var em = document.createElement("em");
+      em.textContent = title.textContent;
+      a.appendChild(t);
+      a.appendChild(em);
+      li.appendChild(a);
+      noteList.appendChild(li);
+    });
+  }
+
+  /* ---------------- 环境音 ---------------- */
+  var audio = { ctx: null, master: null, on: false };
+  var soundBtn = document.getElementById("soundToggle");
+  var bentoSoundBtn = document.getElementById("bentoSoundBtn");
+
+  function syncSoundUi() {
+    if (soundBtn) {
+      soundBtn.classList.toggle("on", audio.on);
+      soundBtn.setAttribute("aria-pressed", audio.on ? "true" : "false");
+    }
+    if (bentoSoundBtn) {
+      bentoSoundBtn.classList.toggle("on", audio.on);
+      bentoSoundBtn.setAttribute("aria-pressed", audio.on ? "true" : "false");
+      bentoSoundBtn.textContent = audio.on ? "关闭环境音" : "开启环境音";
+    }
+  }
+
+  function buildAmbient() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return false;
+    if (!audio.ctx) audio.ctx = new Ctx();
+    var ctx = audio.ctx;
+    if (ctx.state === "suspended") ctx.resume();
+
+    var master = ctx.createGain();
+    master.gain.value = 0.0001;
+    master.connect(ctx.destination);
+
+    var filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 720;
+    filter.Q.value = 0.6;
+    filter.connect(master);
+
+    var freqs = [110, 164.81, 220, 277.18];
+    freqs.forEach(function (f, i) {
+      var osc = ctx.createOscillator();
+      osc.type = i === 0 ? "triangle" : "sine";
+      osc.frequency.value = f;
+      var gain = ctx.createGain();
+      gain.gain.value = 0.15 / (i + 1);
+      osc.connect(gain);
+      gain.connect(filter);
+      osc.start();
+    });
+
+    var lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.055;
+    var lfoGain = ctx.createGain();
+    lfoGain.gain.value = 200;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+    lfo.start();
+
+    audio.master = master;
+    return true;
+  }
+
+  function setAmbient(on) {
+    if (on && !audio.master && !buildAmbient()) return;
+    if (!audio.master) return;
+    var now = audio.ctx.currentTime;
+    audio.master.gain.cancelScheduledValues(now);
+    audio.master.gain.setTargetAtTime(on ? 0.05 : 0.0001, now, 0.5);
+    audio.on = on;
+    syncSoundUi();
+  }
+
+  function toggleAmbient() {
+    setAmbient(!audio.on);
+  }
+
+  if (soundBtn) soundBtn.addEventListener("click", toggleAmbient);
+  if (bentoSoundBtn) bentoSoundBtn.addEventListener("click", toggleAmbient);
+
+  /* ---------------- Service Worker ---------------- */
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js").catch(function () {});
+    });
+  }
+
+  /* ---------------- 启动 ---------------- */
+  loadStatus();
+  loadHeat();
+  setInterval(function () {
+    if (!document.hidden) {
+      loadStatus();
+      loadHeat();
+    }
+  }, 30000);
+
+  if (section && "IntersectionObserver" in window) {
+    var seen = false;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting && !seen) {
+          seen = true;
+          loadStatus();
+          loadHeat();
+          io.disconnect();
+        }
+      });
+    }, { rootMargin: "200px 0px" });
+    io.observe(section);
+  }
 })();

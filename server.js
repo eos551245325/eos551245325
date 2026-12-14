@@ -42,6 +42,7 @@ var state = {
   sessions: [],
   guestbook: [],
   shortlinks: {},
+  daily: {},
   counters: { requests: 0, api: 0, shortlinkHits: 0, rateLimited: 0 }
 };
 
@@ -57,6 +58,7 @@ function loadState() {
     state.sessions = Array.isArray(parsed.sessions) ? parsed.sessions.slice(-MAX_SESSIONS) : [];
     state.guestbook = Array.isArray(parsed.guestbook) ? parsed.guestbook.slice(0, MAX_GUESTBOOK) : [];
     state.shortlinks = parsed.shortlinks && typeof parsed.shortlinks === "object" ? parsed.shortlinks : {};
+    state.daily = parsed.daily && typeof parsed.daily === "object" ? parsed.daily : {};
     if (parsed.counters) {
       ["requests", "api", "shortlinkHits", "rateLimited"].forEach(function (key) {
         if (Number.isFinite(parsed.counters[key])) state.counters[key] = parsed.counters[key];
@@ -164,7 +166,23 @@ function trackSession(session) {
   state.sessions.push(session);
   if (state.sessions.length > MAX_SESSIONS) state.sessions = state.sessions.slice(-MAX_SESSIONS);
   state.visits++;
+  bumpDaily();
   return true;
+}
+
+/* 按天累计访客（固定 UTC+8，与站点时区一致） */
+function dayKey(offsetDays) {
+  var ts = Date.now() + 8 * 3600 * 1000 - (offsetDays || 0) * 86400000;
+  return new Date(ts).toISOString().slice(0, 10);
+}
+
+function bumpDaily() {
+  var key = dayKey(0);
+  state.daily[key] = (state.daily[key] || 0) + 1;
+  var keys = Object.keys(state.daily).sort();
+  while (keys.length > 120) {
+    delete state.daily[keys.shift()];
+  }
 }
 
 /* ---------------- 响应封装 ---------------- */
@@ -284,7 +302,9 @@ async function serveStatic(req, res, urlPath) {
     "Content-Type": type,
     "ETag": etag,
     "Last-Modified": new Date(resolved.stat.mtimeMs).toUTCString(),
-    "Cache-Control": ext === ".html" ? "no-store" : "public, max-age=3600, must-revalidate"
+    "Cache-Control": ext === ".html" || resolved.file.endsWith("sw.js")
+      ? "no-store"
+      : "public, max-age=3600, must-revalidate"
   }, BASE_HEADERS);
 
   if (req.headers["if-none-match"] === etag) {
@@ -345,6 +365,7 @@ function statusPayload() {
     visitors: state.sessions.length,
     online: onlineCount(),
     guestbook: state.guestbook.length,
+    today: state.daily[dayKey(0)] || 0,
     shortlinks: Object.keys(state.shortlinks).length,
     requests: state.counters.requests,
     apiCalls: state.counters.api,
@@ -365,6 +386,18 @@ async function handleApi(req, res, urlPath) {
   if (urlPath === "/api/status") {
     if (method !== "GET") return fail(res, 405, "method_not_allowed", "该接口只支持 GET");
     return ok(res, statusPayload());
+  }
+
+  if (urlPath === "/api/heatmap") {
+    if (method !== "GET") return fail(res, 405, "method_not_allowed", "该接口只支持 GET");
+    var days = [];
+    for (var d = 29; d >= 0; d--) {
+      var key = dayKey(d);
+      days.push({ d: key, n: state.daily[key] || 0 });
+    }
+    var total = 0;
+    days.forEach(function (item) { total += item.n; });
+    return ok(res, { days: days, total: total, today: state.daily[dayKey(0)] || 0 });
   }
 
   if (urlPath === "/api/visit") {
