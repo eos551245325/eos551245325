@@ -27,6 +27,7 @@
       <a href="#projects">项目</a>
       <a href="#planet">星球</a>
       <a href="#toolbox">工具箱</a>
+      <a href="#backend">后端</a>
       <a href="#notes">随笔</a>
       <a href="#contact">联系</a>
     </nav>
@@ -123,9 +124,9 @@
             也维护过百万级请求的接口层。写代码之外，我热衷把重复的事情自动化，把个人的工作台打磨成一个「全能站」。
           </p>
           <p>
-            这个网站本身就是我的实验场：没有框架、没有构建步骤，只有语义化的 HTML、可维护的 CSS 变量与少量原生 JS，
-            追求首屏快、可读性强、长期可改。你可以在
-            <a href="#toolbox">工具箱</a> 里直接试用我日常在用的小工具。
+            这个网站本身就是我的实验场：前端不用框架、不做构建，只有语义化的 HTML、可维护的 CSS 变量与原生 JS；
+            后端也只有一个 Node.js 单文件服务，负责静态资源与几组 JSON 接口。追求首屏快、可读性强、长期可改。你可以在
+            <a href="#toolbox">工具箱</a> 里试用小工具，或者去 <a href="#backend">后端实验室</a> 留言、生成长链接的短链。
           </p>
           <button class="copy-mail" id="copyMail" type="button" data-mail="hello@eos.space">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
@@ -463,11 +464,102 @@
     </div>
   </section>
 
+  <!-- Backend lab -->
+  <section id="backend" class="section section-backend">
+    <div class="container">
+      <header class="section-head reveal">
+        <p class="eyebrow">08 / 后端</p>
+        <h2>不再只有前端，站点有了真正的服务端</h2>
+        <p class="section-sub">
+          同一份页面现在跑在 Node.js 20 进程里：静态资源带 ETag 与 gzip，留言、访客统计与短链由服务端 API 处理，
+          数据保存在服务端内存而不是浏览器里。下面这些数字与内容都是实时从接口取回来的。
+        </p>
+        <div class="be-badges">
+          <span class="be-badge"><i class="be-dot"></i>Node.js 20 运行时</span>
+          <span class="be-badge">零第三方依赖</span>
+          <span class="be-badge">输入校验 + 按 IP 限流</span>
+        </div>
+      </header>
+
+      <div class="backend-grid">
+        <article class="be-card reveal">
+          <div class="be-head">
+            <h3>服务状态</h3>
+            <span class="be-live" id="beLive">连接中…</span>
+          </div>
+          <dl class="be-metrics">
+            <div><dt id="stUptime">--</dt><dd>运行时长</dd></div>
+            <div><dt id="stVisits">--</dt><dd>累计访客</dd></div>
+            <div><dt id="stOnline">--</dt><dd>当前在线</dd></div>
+            <div><dt id="stMessages">--</dt><dd>留言条数</dd></div>
+            <div><dt id="stLatency">--</dt><dd>接口延迟</dd></div>
+            <div><dt id="stMemory">--</dt><dd>内存占用</dd></div>
+            <div><dt id="stRequests">--</dt><dd>请求总数</dd></div>
+            <div><dt id="stApi">--</dt><dd>API 调用</dd></div>
+            <div><dt id="stShorts">--</dt><dd>短链数量</dd></div>
+          </dl>
+          <p class="be-foot" id="stServerTime">服务端时间 --:--:--</p>
+        </article>
+
+        <article class="be-card reveal">
+          <div class="be-head">
+            <h3>短链生成</h3>
+            <span class="be-tag">POST /api/shorten</span>
+          </div>
+          <form class="be-form" id="scForm" novalidate>
+            <input class="be-input" id="scUrl" type="url" placeholder="https://example.com/一个很长很长的链接" autocomplete="off" />
+            <div class="be-actions">
+              <span class="hint">服务端保存并返回 302 跳转</span>
+              <button class="btn btn-ghost" id="scSubmit" type="submit">生成短链</button>
+            </div>
+          </form>
+          <div class="be-short-out" id="scOut" hidden>
+            <a id="scLink" href="#backend"></a>
+            <button class="be-copy" id="scCopy" type="button">复制</button>
+          </div>
+          <ul class="be-api">
+            <li><b class="m-get">GET</b><code>/api/status</code><span>运行状态</span></li>
+            <li><b class="m-post">POST</b><code>/api/visit</code><span>访客计数</span></li>
+            <li><b class="m-post">POST</b><code>/api/heartbeat</code><span>在线心跳</span></li>
+            <li><b class="m-get">GET</b><code>/api/guestbook</code><span>留言列表</span></li>
+            <li><b class="m-post">POST</b><code>/api/guestbook</code><span>提交留言</span></li>
+            <li><b class="m-get">GET</b><code>/s/:code</code><span>短链跳转</span></li>
+          </ul>
+        </article>
+
+        <article class="be-card be-wide reveal">
+          <div class="be-head">
+            <h3>留言板</h3>
+            <span class="be-tag" id="gbTotal">0 条</span>
+          </div>
+          <form class="be-form" id="gbForm" novalidate>
+            <div class="gb-row">
+              <input class="be-input" id="gbName" type="text" maxlength="16" placeholder="昵称（可留空）" autocomplete="nickname" />
+              <div class="gb-moods" id="gbMoods" role="group" aria-label="当前状态">
+                <button class="gb-mood active" type="button" data-mood="idea">有想法</button>
+                <button class="gb-mood" type="button" data-mood="code">在开发</button>
+                <button class="gb-mood" type="button" data-mood="read">在读</button>
+                <button class="gb-mood" type="button" data-mood="rest">休息中</button>
+              </div>
+            </div>
+            <textarea class="be-input be-textarea" id="gbMessage" rows="3" maxlength="240" placeholder="说点什么…… 内容会提交到服务端保存"></textarea>
+            <div class="be-actions">
+              <span class="hint"><span id="gbLeft">240</span> 字剩余</span>
+              <button class="btn btn-primary" id="gbSubmit" type="submit">发送到服务端</button>
+            </div>
+          </form>
+          <ul class="gb-list" id="gbList" aria-live="polite"></ul>
+          <p class="be-foot" id="gbEmpty">还没有留言，来当第一个。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <!-- Contact -->
   <section id="contact" class="section section-contact">
     <div class="container">
       <div class="contact-card reveal">
-        <p class="eyebrow">08 / 联系</p>
+        <p class="eyebrow">09 / 联系</p>
         <h2>有想法？坐下来聊聊</h2>
         <p class="section-sub">无论是产品合作、技术咨询，还是单纯想交换一下工具清单，都欢迎来信。</p>
         <div class="contact-actions">

@@ -778,6 +778,7 @@
     { group: "跳转", label: "项目作品", hint: "#projects", kw: "projects 项目 作品", run: function () { gotoSection("projects"); } },
     { group: "跳转", label: "提瓦特星球", hint: "#planet", kw: "planet 星球 提瓦特 原神 3d", run: function () { gotoSection("planet"); } },
     { group: "跳转", label: "工具箱", hint: "#toolbox", kw: "tools 工具 效率", run: function () { gotoSection("toolbox"); } },
+    { group: "跳转", label: "后端实验室", hint: "#backend", kw: "backend 后端 api 服务 接口 留言板 短链", run: function () { gotoSection("backend"); } },
     { group: "跳转", label: "随笔文章", hint: "#notes", kw: "notes 文章 博客", run: function () { gotoSection("notes"); } },
     { group: "跳转", label: "联系方式", hint: "#contact", kw: "contact 联系 邮箱", run: function () { gotoSection("contact"); } },
 
@@ -2264,4 +2265,376 @@
     running = true;
     begin();
   }
+})();
+
+/* ============================================================
+   后端实验室：与服务端 API 交互
+   - 访客计数 / 在线心跳 / 运行状态
+   - 留言板读写
+   - 短链生成
+   ============================================================ */
+(function () {
+  "use strict";
+
+  var section = document.getElementById("backend");
+  if (!section) return;
+
+  var SESSION_KEY = "eos-session";
+  var MOOD_LABEL = { idea: "有想法", code: "在开发", read: "在读", rest: "休息中" };
+  var session = "";
+  try { session = localStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(session)) {
+    session = makeId();
+    try { localStorage.setItem(SESSION_KEY, session); } catch (e) {}
+  }
+
+  function makeId() {
+    try {
+      if (window.crypto && window.crypto.randomUUID) {
+        return window.crypto.randomUUID().replace(/-/g, "");
+      }
+    } catch (e) {}
+    var out = "";
+    var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+    for (var i = 0; i < 24; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+    return out;
+  }
+
+  var toastEl = document.getElementById("toast");
+  var toastTimer = null;
+  function toast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2200);
+  }
+
+  function copy(text) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      toast("已复制到剪贴板");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制到剪贴板"); }).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function api(path, options) {
+    var cfg = options || {};
+    return fetch(path, {
+      method: cfg.method || "GET",
+      headers: cfg.body ? { "Content-Type": "application/json" } : undefined,
+      body: cfg.body ? JSON.stringify(cfg.body) : undefined,
+      cache: "no-store"
+    }).then(function (res) {
+      return res.json().catch(function () {
+        return { ok: false, error: { message: "服务端返回了非 JSON 响应" } };
+      }).then(function (json) {
+        if (!res.ok || !json || json.ok !== true) {
+          throw new Error((json && json.error && json.error.message) || ("请求失败（HTTP " + res.status + "）"));
+        }
+        return json.data;
+      });
+    });
+  }
+
+  /* ---------------- 运行状态 ---------------- */
+
+  var stUptime = document.getElementById("stUptime");
+  var stVisits = document.getElementById("stVisits");
+  var stOnline = document.getElementById("stOnline");
+  var stMessages = document.getElementById("stMessages");
+  var stLatency = document.getElementById("stLatency");
+  var stMemory = document.getElementById("stMemory");
+  var stRequests = document.getElementById("stRequests");
+  var stApi = document.getElementById("stApi");
+  var stShorts = document.getElementById("stShorts");
+  var stServerTime = document.getElementById("stServerTime");
+  var beLive = document.getElementById("beLive");
+
+  var serverOffset = 0;
+  var serverNode = "";
+  var hasServer = false;
+
+  function formatUptime(sec) {
+    if (sec < 60) return sec + " 秒";
+    if (sec < 3600) return Math.floor(sec / 60) + " 分钟";
+    if (sec < 86400) return Math.floor(sec / 3600) + " 时 " + Math.floor((sec % 3600) / 60) + " 分";
+    return Math.floor(sec / 86400) + " 天 " + Math.floor((sec % 86400) / 3600) + " 时";
+  }
+
+  function setLive(state) {
+    if (!beLive) return;
+    beLive.classList.remove("on", "off");
+    if (state === "on") {
+      beLive.classList.add("on");
+      beLive.textContent = "接口正常";
+    } else if (state === "off") {
+      beLive.classList.add("off");
+      beLive.textContent = "服务不可达";
+    } else {
+      beLive.textContent = "连接中…";
+    }
+  }
+
+  function tickServerTime() {
+    if (!stServerTime) return;
+    if (!hasServer) {
+      stServerTime.textContent = "服务端时间 --:--:--";
+      return;
+    }
+    var d = new Date(Date.now() + serverOffset);
+    stServerTime.textContent = "服务端时间 " +
+      d.toLocaleTimeString("zh-CN", { hour12: false }) +
+      " · Node " + serverNode;
+  }
+
+  function refreshStatus() {
+    var t0 = performance.now();
+    return api("/api/status").then(function (d) {
+      var ms = Math.max(1, Math.round(performance.now() - t0));
+      if (stUptime) stUptime.textContent = formatUptime(d.uptimeSeconds);
+      if (stVisits) stVisits.textContent = String(d.visits);
+      if (stOnline) stOnline.textContent = String(d.online);
+      if (stMessages) stMessages.textContent = String(d.guestbook);
+      if (stLatency) stLatency.textContent = ms + " ms";
+      if (stMemory) stMemory.textContent = d.memoryMB + " MB";
+      if (stRequests) stRequests.textContent = String(d.requests);
+      if (stApi) stApi.textContent = String(d.apiCalls);
+      if (stShorts) stShorts.textContent = String(d.shortlinks);
+      serverOffset = d.now - Date.now();
+      serverNode = String(d.node || "").replace(/^v/, "");
+      hasServer = true;
+      setLive("on");
+      tickServerTime();
+    }).catch(function () {
+      setLive("off");
+    });
+  }
+
+  /* ---------------- 访客与心跳 ---------------- */
+
+  var visitSent = false;
+  function sendVisit() {
+    if (visitSent) return;
+    visitSent = true;
+    api("/api/visit", { method: "POST", body: { session: session } }).catch(function () {});
+  }
+
+  function heartbeat() {
+    api("/api/heartbeat", { method: "POST", body: { session: session } }).catch(function () {});
+  }
+
+  /* ---------------- 留言板 ---------------- */
+
+  var gbForm = document.getElementById("gbForm");
+  var gbName = document.getElementById("gbName");
+  var gbMessage = document.getElementById("gbMessage");
+  var gbList = document.getElementById("gbList");
+  var gbTotal = document.getElementById("gbTotal");
+  var gbEmpty = document.getElementById("gbEmpty");
+  var gbLeft = document.getElementById("gbLeft");
+  var gbSubmit = document.getElementById("gbSubmit");
+  var mood = "idea";
+
+  function timeAgo(ts) {
+    var diff = Math.max(0, Date.now() - ts) / 1000;
+    if (diff < 60) return "刚刚";
+    if (diff < 3600) return Math.floor(diff / 60) + " 分钟前";
+    if (diff < 86400) return Math.floor(diff / 3600) + " 小时前";
+    return Math.floor(diff / 86400) + " 天前";
+  }
+
+  function renderEntry(entry) {
+    var li = document.createElement("li");
+    li.className = "gb-item";
+
+    var avatar = document.createElement("div");
+    avatar.className = "gb-avatar";
+    avatar.textContent = (entry.name || "匿").charAt(0).toUpperCase();
+
+    var main = document.createElement("div");
+    main.className = "gb-main";
+
+    var meta = document.createElement("div");
+    meta.className = "gb-meta";
+    var name = document.createElement("b");
+    name.textContent = entry.name;
+    var tag = document.createElement("span");
+    tag.className = "gb-mood-tag";
+    tag.textContent = MOOD_LABEL[entry.mood] || "有想法";
+    var time = document.createElement("span");
+    time.textContent = timeAgo(entry.at);
+    meta.appendChild(name);
+    meta.appendChild(tag);
+    meta.appendChild(time);
+
+    var text = document.createElement("p");
+    text.className = "gb-text";
+    text.textContent = entry.message;
+
+    main.appendChild(meta);
+    main.appendChild(text);
+    li.appendChild(avatar);
+    li.appendChild(main);
+    return li;
+  }
+
+  function loadGuestbook() {
+    return api("/api/guestbook").then(function (d) {
+      gbList.textContent = "";
+      d.entries.forEach(function (entry) { gbList.appendChild(renderEntry(entry)); });
+      if (gbTotal) gbTotal.textContent = d.total + " 条";
+      if (gbEmpty) gbEmpty.hidden = d.entries.length > 0;
+    }).catch(function () {
+      if (gbEmpty) {
+        gbEmpty.hidden = false;
+        gbEmpty.textContent = "服务端暂时不可达，留言板稍后重试。";
+      }
+    });
+  }
+
+  function updateLeft() {
+    if (gbLeft && gbMessage) gbLeft.textContent = String(Math.max(0, 240 - gbMessage.value.length));
+  }
+
+  if (gbMessage) gbMessage.addEventListener("input", updateLeft);
+
+  Array.prototype.forEach.call(document.querySelectorAll(".gb-mood"), function (btn) {
+    btn.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll(".gb-mood"), function (item) {
+        item.classList.toggle("active", item === btn);
+      });
+      mood = btn.getAttribute("data-mood") || "idea";
+    });
+  });
+
+  if (gbForm) {
+    gbForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var message = gbMessage.value.trim();
+      if (message.length < 2) {
+        toast("留言至少写 2 个字");
+        gbMessage.focus();
+        return;
+      }
+      gbSubmit.disabled = true;
+      gbSubmit.textContent = "发送中…";
+      api("/api/guestbook", {
+        method: "POST",
+        body: { session: session, name: gbName ? gbName.value : "", mood: mood, message: message }
+      }).then(function (d) {
+        gbList.insertBefore(renderEntry(d.entry), gbList.firstChild);
+        gbMessage.value = "";
+        updateLeft();
+        if (gbTotal) gbTotal.textContent = d.total + " 条";
+        if (gbEmpty) gbEmpty.hidden = true;
+        toast("留言已保存到服务端");
+        refreshStatus();
+      }).catch(function (err) {
+        toast(err.message);
+      }).then(function () {
+        gbSubmit.disabled = false;
+        gbSubmit.textContent = "发送到服务端";
+      });
+    });
+  }
+
+  /* ---------------- 短链 ---------------- */
+
+  var scForm = document.getElementById("scForm");
+  var scUrl = document.getElementById("scUrl");
+  var scSubmit = document.getElementById("scSubmit");
+  var scOut = document.getElementById("scOut");
+  var scLink = document.getElementById("scLink");
+  var scCopy = document.getElementById("scCopy");
+  var lastShort = "";
+
+  if (scForm) {
+    scForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var url = scUrl.value.trim();
+      if (!url) {
+        toast("先填一个链接");
+        scUrl.focus();
+        return;
+      }
+      scSubmit.disabled = true;
+      scSubmit.textContent = "生成中…";
+      api("/api/shorten", { method: "POST", body: { session: session, url: url } })
+        .then(function (d) {
+          lastShort = d.short;
+          scLink.textContent = d.short;
+          scLink.href = d.short;
+          scOut.hidden = false;
+          toast("短链已生成");
+        })
+        .catch(function (err) {
+          toast(err.message);
+        })
+        .then(function () {
+          scSubmit.disabled = false;
+          scSubmit.textContent = "生成短链";
+        });
+    });
+  }
+
+  if (scCopy) {
+    scCopy.addEventListener("click", function () {
+      if (lastShort) copy(lastShort);
+    });
+  }
+
+  /* ---------------- 启动 ---------------- */
+
+  sendVisit();
+  loadGuestbook();
+
+  var pollTimer = null;
+  function startPolling() {
+    if (pollTimer) return;
+    refreshStatus();
+    pollTimer = setInterval(function () {
+      if (!document.hidden) refreshStatus();
+    }, 5000);
+  }
+  function stopPolling() {
+    if (!pollTimer) return;
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) startPolling();
+        else stopPolling();
+      });
+    }, { rootMargin: "240px 0px" });
+    io.observe(section);
+  } else {
+    startPolling();
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    heartbeat();
+    if (section.getBoundingClientRect().top < window.innerHeight) refreshStatus();
+  });
+
+  setInterval(function () {
+    if (!document.hidden) heartbeat();
+  }, 20000);
+
+  setInterval(tickServerTime, 1000);
 })();
