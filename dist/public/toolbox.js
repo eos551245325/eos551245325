@@ -6,15 +6,26 @@
   if (!grid) return;
 
   var CATS = {
-    text: { name: "文本处理", short: "文", color: "#a78bfa" },
-    dev: { name: "开发编码", short: "码", color: "#22d3ee" },
-    math: { name: "数学计算", short: "数", color: "#7dd3fc" },
-    time: { name: "日期时间", short: "时", color: "#fbbf24" },
-    life: { name: "生活金融", short: "活", color: "#fb7185" },
-    unit: { name: "单位换算", short: "换", color: "#34d399" },
-    color: { name: "颜色设计", short: "色", color: "#f472b6" },
-    random: { name: "随机生成", short: "随", color: "#c4b5fd" }
+    text: { name: "文本处理", code: "TXT", color: "#efa8ff" },
+    dev: { name: "开发编码", code: "DEV", color: "#6de4d4" },
+    math: { name: "数学计算", code: "MTH", color: "#91b5ff" },
+    time: { name: "日期时间", code: "TIM", color: "#ffc66d" },
+    life: { name: "生活金融", code: "LIF", color: "#ff8fa3" },
+    unit: { name: "单位换算", code: "UNT", color: "#badc75" },
+    color: { name: "颜色设计", code: "CLR", color: "#ff9d78" },
+    random: { name: "随机生成", code: "RND", color: "#c5a7ff" }
   };
+  var ICON_PATHS = {
+    text: '<path d="M7 7h18M7 12h13M7 17h18M7 22h10"/><path d="M4 5v20"/>',
+    dev: '<path d="m11 8-7 8 7 8M21 8l7 8-7 8M18 5l-4 22"/>',
+    math: '<rect x="6" y="4" width="20" height="24" rx="3"/><path d="M10 9h12M11 15h2M19 15h2M11 21h2M19 21h2"/>',
+    time: '<circle cx="16" cy="17" r="10"/><path d="M16 11v6l4 2M12 3h8M16 3v4"/>',
+    life: '<path d="M16 27S5 21 5 13a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 8-11 14-11 14Z"/><path d="M8 16h5l2-4 3 8 2-4h4"/>',
+    unit: '<path d="M6 9h20M22 5l4 4-4 4M26 23H6M10 19l-4 4 4 4M16 6v6M16 20v6"/>',
+    color: '<path d="M16 4a12 12 0 1 0 0 24h2a3 3 0 0 0 0-6h-1a2 2 0 0 1 0-4h4a7 7 0 0 0 7-7c0-4-5-7-12-7Z"/><circle cx="10" cy="11" r="1.2" fill="currentColor" stroke="none"/><circle cx="17" cy="8" r="1.2" fill="currentColor" stroke="none"/><circle cx="23" cy="12" r="1.2" fill="currentColor" stroke="none"/>',
+    random: '<rect x="5" y="5" width="22" height="22" rx="5" transform="rotate(8 16 16)"/><circle cx="11" cy="11" r="1.4" fill="currentColor" stroke="none"/><circle cx="21" cy="21" r="1.4" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.4" fill="currentColor" stroke="none"/>'
+  };
+  function iconSvg(cat) { return '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[cat] || ICON_PATHS.random) + '</svg>'; }
   var tools = [];
   var SAMPLE = "Hello World\n你好，Eos\nHello World";
   var TODAY = new Date().toISOString().slice(0, 10);
@@ -260,6 +271,7 @@
     Object.keys(CATS).forEach(function (id) { items.push({ id: id, name: CATS[id].name, count: tools.filter(function (t) { return t.cat === id; }).length }); });
     items.forEach(function (c) {
       var b = document.createElement("button"); b.type = "button"; b.className = "library-cat" + (c.id === category ? " active" : ""); b.dataset.cat = c.id;
+      if (CATS[c.id]) b.style.setProperty("--cat-color", CATS[c.id].color);
       var span = document.createElement("span"); span.textContent = c.name; var num = document.createElement("b"); num.textContent = c.count; b.appendChild(span); b.appendChild(num);
       b.addEventListener("click", function () { category = c.id; render(); }); catsEl.appendChild(b);
     });
@@ -276,13 +288,21 @@
   function render() {
     var list = filtered(); grid.textContent = "";
     Array.prototype.forEach.call(catsEl.children, function (b) { b.classList.toggle("active", b.dataset.cat === category); });
-    list.forEach(function (t) {
-      var b = document.createElement("button"); b.type = "button"; b.className = "tool-card"; b.style.setProperty("--cat-color", CATS[t.cat].color); b.setAttribute("aria-label", "打开" + t.name);
-      var icon = document.createElement("span"); icon.className = "tool-card-icon"; icon.textContent = CATS[t.cat].short;
+    list.forEach(function (t, index) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "tool-card"; b.dataset.cat = t.cat; b.style.setProperty("--cat-color", CATS[t.cat].color); b.setAttribute("aria-label", "打开" + t.name);
+      if (index < 12) { b.classList.add("tool-card-enter"); b.style.setProperty("--i", index); }
+      var top = document.createElement("span"); top.className = "tool-card-top";
+      var icon = document.createElement("span"); icon.className = "tool-card-icon"; icon.innerHTML = iconSvg(t.cat);
+      var code = document.createElement("span"); code.className = "tool-card-index"; code.textContent = CATS[t.cat].code + " / " + String(t.id.split("-")[1]).padStart(3, "0");
+      top.appendChild(icon); top.appendChild(code);
+      if (favorites.indexOf(t.id) >= 0) { var star = document.createElement("span"); star.className = "tool-card-star"; star.textContent = "★"; star.setAttribute("aria-hidden", "true"); top.appendChild(star); }
       var name = document.createElement("strong"); name.textContent = t.name;
       var desc = document.createElement("small"); desc.textContent = t.desc;
-      b.appendChild(icon); b.appendChild(name); b.appendChild(desc);
-      if (favorites.indexOf(t.id) >= 0) { var star = document.createElement("span"); star.className = "tool-card-star"; star.textContent = "★"; b.appendChild(star); }
+      var foot = document.createElement("span"); foot.className = "tool-card-foot";
+      var kind = document.createElement("span"); kind.className = "tool-card-kind"; kind.textContent = CATS[t.cat].name;
+      var open = document.createElement("span"); open.className = "tool-card-open"; open.textContent = "↗"; open.setAttribute("aria-hidden", "true");
+      foot.appendChild(kind); foot.appendChild(open);
+      b.appendChild(top); b.appendChild(name); b.appendChild(desc); b.appendChild(foot);
       b.addEventListener("click", function () { openTool(t); }); grid.appendChild(b);
     });
     resultEl.textContent = "显示 " + list.length + " / " + tools.length + " 个工具";
@@ -317,7 +337,8 @@
   }
   function openTool(t) {
     current = t; recent = [t.id].concat(recent.filter(function (id) { return id !== t.id; })).slice(0, 16); saveStore("eos-tool-recent", recent);
-    document.getElementById("toolDialogTitle").textContent = t.name; document.getElementById("toolDialogDesc").textContent = t.desc; document.getElementById("toolDialogCat").textContent = CATS[t.cat].name.toUpperCase();
+    document.getElementById("toolDialogTitle").textContent = t.name; document.getElementById("toolDialogDesc").textContent = t.desc; document.getElementById("toolDialogCat").textContent = CATS[t.cat].code + " / " + CATS[t.cat].name;
+    document.getElementById("toolDialogIcon").innerHTML = iconSvg(t.cat); dialog.style.setProperty("--cat-color", CATS[t.cat].color);
     var fields = document.getElementById("toolFields"); fields.textContent = ""; t.fields.forEach(function (f) { fields.appendChild(makeControl(f)); });
     syncFavorite(); if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", ""); calculate();
   }

@@ -460,31 +460,54 @@
 
       <div class="tool-library" id="toolLibrary">
         <div class="library-head">
-          <div>
-            <span class="bento-label">LOCAL TOOL LIBRARY</span>
-            <h3><span id="toolTotal">100+</span> 个工具，搜索即用</h3>
+          <div class="library-heading">
+            <span class="library-kicker"><i></i>THE LOCAL TOOL ATLAS</span>
+            <h3 class="library-title"><span id="toolTotal">153</span><span class="library-title-copy">个本地工具<br /><em>搜索即用。</em></span></h3>
+            <p class="library-head-note">从一行文本到一组颜色，把常用操作收进同一张工具星图。无需安装，数据不出浏览器。</p>
           </div>
-          <p>文本、开发、数学、时间、生活、换算、颜色和随机生成，无需安装。</p>
+          <div class="library-orbit" aria-hidden="true">
+            <svg viewBox="0 0 200 200" fill="none">
+              <circle class="orbit-line" cx="100" cy="100" r="88" />
+              <circle class="orbit-line orbit-line-inner" cx="100" cy="100" r="62" />
+              <path class="orbit-axis" d="M100 3v194M3 100h194" />
+              <path class="orbit-ticks" d="M100 12v10M100 178v10M12 100h10M178 100h10" />
+              <g class="orbit-spin">
+                <circle class="orbit-node orbit-node-a" cx="100" cy="12" r="6" />
+                <circle class="orbit-node orbit-node-b" cx="162" cy="100" r="5" />
+                <rect class="orbit-node orbit-node-c" x="95" y="183" width="10" height="10" />
+              </g>
+            </svg>
+            <div class="library-orbit-core"><b>08</b><span>CATEGORIES</span></div>
+          </div>
         </div>
-        <div class="library-toolbar">
-          <label class="library-search" for="toolSearch">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
-            <input id="toolSearch" type="search" placeholder="搜索工具，例如：JSON、Base64、BMI、时间戳…" autocomplete="off" />
-          </label>
-          <button class="library-fav-filter" id="toolFavOnly" type="button" aria-pressed="false">只看收藏</button>
+        <div class="library-workbench">
+          <div class="library-toolbar">
+            <label class="library-search" for="toolSearch">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+              <input id="toolSearch" type="search" placeholder="搜索 JSON、Base64、BMI、时间戳…" autocomplete="off" />
+              <span class="library-search-label">SEARCH</span>
+            </label>
+            <button class="library-fav-filter" id="toolFavOnly" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>
+              <span>只看收藏</span>
+            </button>
+          </div>
+          <div class="library-cats" id="toolCats" role="group" aria-label="工具分类"></div>
+          <div class="library-meta"><span id="toolResult">正在加载工具…</span><span>即时计算 · LOCAL ONLY</span></div>
+          <div class="tool-grid" id="toolGrid"></div>
+          <p class="library-empty" id="toolEmpty" hidden>没有找到匹配的工具，换个关键词试试。</p>
         </div>
-        <div class="library-cats" id="toolCats" role="group" aria-label="工具分类"></div>
-        <div class="library-meta"><span id="toolResult">正在加载工具…</span><span>输入内容即时计算 · 收藏保存在本机</span></div>
-        <div class="tool-grid" id="toolGrid"></div>
-        <p class="library-empty" id="toolEmpty" hidden>没有找到匹配的工具，换个关键词试试。</p>
       </div>
 
       <dialog class="tool-dialog" id="toolDialog" aria-labelledby="toolDialogTitle">
         <div class="tool-dialog-head">
-          <div>
-            <span class="tool-dialog-cat" id="toolDialogCat"></span>
-            <h3 id="toolDialogTitle">工具</h3>
-            <p id="toolDialogDesc"></p>
+          <div class="tool-dialog-heading">
+            <div class="tool-dialog-mark" id="toolDialogIcon" aria-hidden="true"></div>
+            <div class="tool-dialog-copy">
+              <span class="tool-dialog-cat" id="toolDialogCat"></span>
+              <h3 id="toolDialogTitle">工具</h3>
+              <p id="toolDialogDesc"></p>
+            </div>
           </div>
           <div class="tool-dialog-actions">
             <button class="icon-btn" id="toolFavorite" type="button" aria-label="收藏工具" aria-pressed="false">☆</button>
