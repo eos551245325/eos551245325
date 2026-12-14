@@ -1844,6 +1844,7 @@ body.cmd-open { overflow: hidden; }
 .planet-tip {
   position: absolute;
   z-index: 7;
+  max-width: 220px;
   padding: 5px 9px;
   border-radius: 8px;
   border: 1px solid var(--border-strong);
@@ -1851,13 +1852,23 @@ body.cmd-open { overflow: hidden; }
   color: #f3f4fa;
   font-size: 11.5px;
   line-height: 1.5;
-  white-space: nowrap;
+  text-align: left;
   pointer-events: none;
   transform: translate(-50%, -140%);
 }
 .planet-tip[hidden] { display: none; }
 .planet-tip b { font-weight: 600; }
-.planet-tip small { color: #a2a7ba; margin-left: 5px; }
+.planet-tip small { display: block; margin-top: 1px; font-size: 10.5px; color: #a2a7ba; }
+
+.poi-chip img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  opacity: 0.4;
+  flex: 0 0 auto;
+  transition: opacity 0.16s;
+}
+.poi-chip.active img { opacity: 1; }
 
 @media (max-width: 760px) {
   .planet-pois { width: 148px; top: 8px; left: 8px; }

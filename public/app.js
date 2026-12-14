@@ -1842,6 +1842,7 @@
   var poiPts = [];
   var poiCatIds = [];
   var poiCatColor = [];
+  var poiImgs = [];
   var poiOn = {};
   var poiHit = [];
   var hoverPoi = -1;
@@ -1875,8 +1876,17 @@
             y: Math.sin(la),
             z: -Math.cos(la) * Math.sin(lo),
             cat: p[2],
-            nat: p[3]
+            nat: p[3],
+            la: p[1],
+            lo: p[0]
           };
+        });
+        poiImgs = d.cats.map(function (c) {
+          if (!c.icon) return null;
+          var im = new Image();
+          im.decoding = "async";
+          im.src = c.icon;
+          return im;
         });
         buildPoiUi(d);
         updatePoiCount();
@@ -1894,7 +1904,15 @@
       btn.type = "button";
       btn.className = "poi-chip active";
       btn.style.setProperty("--dot", c.color);
-      var dot = document.createElement("i");
+      var dot;
+      if (c.icon) {
+        dot = document.createElement("img");
+        dot.src = c.icon;
+        dot.alt = "";
+        dot.decoding = "async";
+      } else {
+        dot = document.createElement("i");
+      }
       var label = document.createElement("span");
       label.textContent = c.name;
       var num = document.createElement("em");
@@ -1940,6 +1958,10 @@
     var TAU = Math.PI * 2;
     // 远景时整体降低不透明度，避免点位糊住大陆
     var zoomK = clamp((2.85 - dist) / 1.2, 0, 1);
+    // 拉近后改用官方图标，远景仍用色点，兼顾辨识度与性能
+    var useIcons = baseR >= 3.4;
+    var iconSize = baseR * 3.1;
+    var iconAlpha = fade * (0.72 + 0.28 * zoomK);
 
     mctx.setTransform(markerDpr, 0, 0, markerDpr, 0, 0);
 
@@ -1965,6 +1987,15 @@
 
       var edge = clamp(qz * 4, 0, 1);
       var rr = baseR * (0.55 + 0.45 * edge);
+
+      if (useIcons && poiImgs[p.cat] && poiImgs[p.cat].complete && poiImgs[p.cat].naturalWidth) {
+        var isz = iconSize * (0.72 + 0.28 * edge);
+        mctx.globalAlpha = iconAlpha * (0.6 + 0.4 * edge);
+        mctx.drawImage(poiImgs[p.cat], sx - isz / 2, sy - isz / 2, isz, isz);
+        poiHit.push({ x: sx, y: sy, i: i, r: isz * 0.55 });
+        continue;
+      }
+
       var path = paths[p.cat];
       path.moveTo(sx + rr, sy);
       path.arc(sx, sy, rr, 0, TAU);
@@ -2023,7 +2054,9 @@
     var b = document.createElement("b");
     b.textContent = cat.name;
     var s = document.createElement("small");
-    s.textContent = (nat ? nat + " · " : "") + "点击定位";
+    var ns = Math.abs(p.la).toFixed(1) + "\u00b0" + (p.la >= 0 ? "N" : "S");
+    var ew = Math.abs(p.lo).toFixed(1) + "\u00b0" + (p.lo >= 0 ? "E" : "W");
+    s.textContent = (nat ? nat + " · " : "") + ns + " " + ew + " · 点击定位";
     tipEl.appendChild(b);
     tipEl.appendChild(s);
     tipEl.style.left = x.toFixed(1) + "px";
