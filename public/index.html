@@ -263,13 +263,14 @@
       <header class="section-head reveal">
         <p class="eyebrow">04 / 星球</p>
         <h2>提瓦特星球 · 可缩放的 3D 世界</h2>
-        <p class="section-sub">拖拽旋转、滚轮或双指缩放，一路推到地表。星球表面来自提瓦特真实大地图投影，叠加云层、光照与星空；不支持 WebGL 时自动切换静态视图。</p>
+        <p class="section-sub">拖拽旋转、滚轮或双指缩放，一路推到地表。除了真实大地图投影，球面上还标了 2,400+ 个提瓦特点位：传送锚点、七天神像、秘境、神瞳与地灵龛，可按类型筛选，点击点位直接定位。不支持 WebGL 时自动切换静态视图。</p>
       </header>
 
       <div class="planet-shell reveal">
         <div class="planet-stage" id="planetStage">
           <canvas class="planet-stars" id="planetStars" aria-hidden="true"></canvas>
           <canvas class="planet-canvas" id="planetCanvas" aria-label="可交互的提瓦特 3D 星球"></canvas>
+          <canvas class="planet-markers" id="planetMarkers" aria-hidden="true"></canvas>
 
           <div class="planet-labels" id="planetLabels" aria-hidden="true"></div>
 
@@ -301,6 +302,19 @@
             <button class="planet-chip" id="planetReset" type="button">重置视角</button>
             <button class="planet-chip" id="planetFull" type="button">全屏</button>
           </div>
+
+          <div class="planet-pois" id="planetPois" hidden>
+            <button class="pois-toggle" id="poiToggle" type="button" aria-expanded="true">
+              <span>点位筛选</span>
+              <b id="poiCount">0</b>
+            </button>
+            <div class="pois-body" id="poiBody">
+              <div class="pois-list" id="poiList"></div>
+              <p class="pois-hint">点击点位可直接定位</p>
+            </div>
+          </div>
+
+          <div class="planet-tip" id="planetTip" hidden></div>
         </div>
 
         <ul class="planet-legend" aria-label="提瓦特七国">

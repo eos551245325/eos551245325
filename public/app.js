@@ -979,6 +979,7 @@
   var fullBtn = document.getElementById("planetFull");
   var zoomInBtn = document.getElementById("planetZoomIn");
   var zoomOutBtn = document.getElementById("planetZoomOut");
+  var markerCanvas = document.getElementById("planetMarkers");
 
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -1638,6 +1639,7 @@
       proj = perspective(FOV, viewW / viewH, 0.005, 16);
     }
     drawStars(viewW, viewH, dpr);
+    sizeMarkers();
   }
 
   function draw() {
@@ -1751,6 +1753,7 @@
     yaw = 2.02;
     pitch = -0.566;
     orbit = quaternionFromYawPitch(yaw, pitch);
+    fly = null;
     vyaw = 0;
     vpitch = 0;
     targetDist = distFromT(START_T);
@@ -1823,6 +1826,298 @@
     }
   }
 
+  /* ============================================================
+     提瓦特点位标注：数据来自观测枢点位（按类别筛选）
+     - 每帧把点位投影到屏幕，画在独立的 2D 覆盖层上
+     - 悬停显示名称，点击把该地点转到正面
+     ============================================================ */
+  var mctx = markerCanvas ? markerCanvas.getContext("2d") : null;
+  var poisEl = document.getElementById("planetPois");
+  var poiListEl = document.getElementById("poiList");
+  var poiCountEl = document.getElementById("poiCount");
+  var poiToggle = document.getElementById("poiToggle");
+  var tipEl = document.getElementById("planetTip");
+
+  var poi = null;
+  var poiPts = [];
+  var poiCatIds = [];
+  var poiCatColor = [];
+  var poiOn = {};
+  var poiHit = [];
+  var hoverPoi = -1;
+  var markerDpr = 1;
+  var fly = null;
+  var pressX = 0, pressY = 0, pressT = 0;
+
+  function sizeMarkers() {
+    if (!markerCanvas) return;
+    markerDpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.round(viewW * markerDpr), h = Math.round(viewH * markerDpr);
+    if (markerCanvas.width !== w || markerCanvas.height !== h) {
+      markerCanvas.width = w;
+      markerCanvas.height = h;
+    }
+  }
+
+  function loadPois() {
+    if (!mctx || poi) return;
+    fetch("data/teyvat-points.json", { cache: "force-cache" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !Array.isArray(d.points)) return;
+        poi = d;
+        poiCatIds = d.cats.map(function (c) { return c.id; });
+        poiCatColor = d.cats.map(function (c) { return c.color; });
+        poiPts = d.points.map(function (p) {
+          var la = p[1] * Math.PI / 180, lo = p[0] * Math.PI / 180;
+          return {
+            x: -Math.cos(la) * Math.cos(lo),
+            y: Math.sin(la),
+            z: -Math.cos(la) * Math.sin(lo),
+            cat: p[2],
+            nat: p[3]
+          };
+        });
+        buildPoiUi(d);
+        updatePoiCount();
+        if (poisEl) poisEl.hidden = false;
+        sizeMarkers();
+      })
+      .catch(function () {});
+  }
+
+  function buildPoiUi(d) {
+    if (!poiListEl) return;
+    d.cats.forEach(function (c) {
+      poiOn[c.id] = true;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "poi-chip active";
+      btn.style.setProperty("--dot", c.color);
+      var dot = document.createElement("i");
+      var label = document.createElement("span");
+      label.textContent = c.name;
+      var num = document.createElement("em");
+      num.textContent = c.count.toLocaleString("en-US");
+      btn.appendChild(dot);
+      btn.appendChild(label);
+      btn.appendChild(num);
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        poiOn[c.id] = !poiOn[c.id];
+        btn.classList.toggle("active", poiOn[c.id]);
+        updatePoiCount();
+      });
+      poiListEl.appendChild(btn);
+    });
+  }
+
+  function updatePoiCount() {
+    if (!poiCountEl || !poi) return;
+    var n = 0;
+    poi.cats.forEach(function (c) { if (poiOn[c.id]) n += c.count; });
+    poiCountEl.textContent = n.toLocaleString("en-US");
+  }
+
+  function drawMarkers() {
+    if (!mctx || !markerCanvas) return;
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.clearRect(0, 0, markerCanvas.width, markerCanvas.height);
+    poiHit.length = 0;
+    if (!poi || !poiPts.length) return;
+
+    var fade = clamp((3.2 - dist) / 0.5, 0, 1);
+    if (fade <= 0.02) {
+      hideTip();
+      return;
+    }
+
+    var w = viewW, h = viewH;
+    var rot = orbitMatrix(orbit);
+    var f = 1 / Math.tan(FOV / 2);
+    var aspect = w / h;
+    var baseR = 1.8 + clamp((2.7 - dist) * 2.4, 0, 4.4);
+    var TAU = Math.PI * 2;
+    // 远景时整体降低不透明度，避免点位糊住大陆
+    var zoomK = clamp((2.85 - dist) / 1.2, 0, 1);
+
+    mctx.setTransform(markerDpr, 0, 0, markerDpr, 0, 0);
+
+    // 按类别合并成 5 条 Path2D，只需 5 次 fill，避免上千次独立绘制
+    var paths = [];
+    var c;
+    for (c = 0; c < poi.cats.length; c++) paths.push(new Path2D());
+
+    for (var i = 0; i < poiPts.length; i++) {
+      var p = poiPts[i];
+      if (!poiOn[poiCatIds[p.cat]]) continue;
+      var qx = rot[0] * p.x + rot[3] * p.y + rot[6] * p.z;
+      var qy = rot[1] * p.x + rot[4] * p.y + rot[7] * p.z;
+      var qz = rot[2] * p.x + rot[5] * p.y + rot[8] * p.z;
+      if (qz < 0.08) continue;
+      var denom = dist - qz;
+      if (denom < 0.05) continue;
+      var nx = (f / aspect) * qx / denom;
+      var ny = f * qy / denom;
+      var sx = (nx * 0.5 + 0.5) * w;
+      var sy = (-ny * 0.5 + 0.5) * h;
+      if (sx < -8 || sx > w + 8 || sy < -8 || sy > h + 8) continue;
+
+      var edge = clamp(qz * 4, 0, 1);
+      var rr = baseR * (0.55 + 0.45 * edge);
+      var path = paths[p.cat];
+      path.moveTo(sx + rr, sy);
+      path.arc(sx, sy, rr, 0, TAU);
+      poiHit.push({ x: sx, y: sy, i: i, r: baseR + 7 });
+    }
+
+    mctx.globalAlpha = fade * (0.5 + 0.5 * zoomK);
+    for (c = 0; c < paths.length; c++) {
+      mctx.fillStyle = poiCatColor[c];
+      mctx.fill(paths[c]);
+    }
+
+    if (hoverPoi >= 0) {
+      var hp = poiPts[hoverPoi];
+      var hm = orbitMatrix(orbit);
+      var hqz = hm[2] * hp.x + hm[5] * hp.y + hm[8] * hp.z;
+      if (hqz > 0.08) {
+        var hqx = hm[0] * hp.x + hm[3] * hp.y + hm[6] * hp.z;
+        var hqy = hm[1] * hp.x + hm[4] * hp.y + hm[7] * hp.z;
+        var hd = dist - hqz;
+        var hsx = ((f / aspect) * hqx / hd * 0.5 + 0.5) * w;
+        var hsy = (-f * hqy / hd * 0.5 + 0.5) * h;
+        mctx.globalAlpha = 1;
+        mctx.beginPath();
+        mctx.arc(hsx, hsy, baseR + 3, 0, TAU);
+        mctx.fillStyle = poiCatColor[hp.cat];
+        mctx.fill();
+        mctx.lineWidth = 1.6;
+        mctx.strokeStyle = "#ffffff";
+        mctx.stroke();
+      }
+    }
+    mctx.globalAlpha = 1;
+  }
+
+  function poiAt(x, y) {
+    var best = -1, bestD = 1e9;
+    for (var k = 0; k < poiHit.length; k++) {
+      var hh = poiHit[k];
+      var dx = hh.x - x, dy = hh.y - y;
+      var d = dx * dx + dy * dy;
+      if (d < hh.r * hh.r && d < bestD) {
+        bestD = d;
+        best = hh.i;
+      }
+    }
+    return best;
+  }
+
+  function showTip(i, x, y) {
+    if (!tipEl || !poi || !poiPts[i]) return;
+    var p = poiPts[i];
+    var cat = poi.cats[p.cat];
+    var nat = poi.nations && poi.nations[p.nat];
+    tipEl.textContent = "";
+    var b = document.createElement("b");
+    b.textContent = cat.name;
+    var s = document.createElement("small");
+    s.textContent = (nat ? nat + " · " : "") + "点击定位";
+    tipEl.appendChild(b);
+    tipEl.appendChild(s);
+    tipEl.style.left = x.toFixed(1) + "px";
+    tipEl.style.top = y.toFixed(1) + "px";
+    tipEl.hidden = false;
+  }
+
+  function hideTip() {
+    hoverPoi = -1;
+    if (tipEl) tipEl.hidden = true;
+  }
+
+  function slerpQ(a, b, t) {
+    var dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    var bx = b.x, by = b.y, bz = b.z, bw = b.w;
+    if (dot < 0) {
+      dot = -dot;
+      bx = -bx; by = -by; bz = -bz; bw = -bw;
+    }
+    if (dot > 0.9995) {
+      var mx = a.x + (bx - a.x) * t, my = a.y + (by - a.y) * t;
+      var mz = a.z + (bz - a.z) * t, mw = a.w + (bw - a.w) * t;
+      var ml = Math.sqrt(mx * mx + my * my + mz * mz + mw * mw) || 1;
+      return { x: mx / ml, y: my / ml, z: mz / ml, w: mw / ml };
+    }
+    var th = Math.acos(clamp(dot, -1, 1));
+    var s = Math.sin(th);
+    var k0 = Math.sin((1 - t) * th) / s;
+    var k1 = Math.sin(t * th) / s;
+    return {
+      x: a.x * k0 + bx * k1,
+      y: a.y * k0 + by * k1,
+      z: a.z * k0 + bz * k1,
+      w: a.w * k0 + bw * k1
+    };
+  }
+
+  function flyToPoi(i) {
+    var p = poiPts[i];
+    if (!p) return;
+    var ax = p.y, ay = -p.x, az = 0;
+    var len = Math.sqrt(ax * ax + ay * ay + az * az);
+    var dot = clamp(p.z, -1, 1);
+    var q;
+    if (len < 1e-6) {
+      q = dot > 0 ? { x: 0, y: 0, z: 0, w: 1 } : { x: 1, y: 0, z: 0, w: 0 };
+    } else {
+      var ang = Math.acos(dot);
+      var s = Math.sin(ang / 2) / len;
+      q = { x: ax * s, y: ay * s, z: 0, w: Math.cos(ang / 2) };
+    }
+    fly = {
+      from: { x: orbit.x, y: orbit.y, z: orbit.z, w: orbit.w },
+      to: q,
+      t0: performance.now(),
+      dur: reduceMotion ? 1 : 640,
+      d0: dist,
+      d1: Math.min(targetDist, 1.62)
+    };
+    holdSpin();
+    hideTip();
+  }
+
+  if (poiToggle && poisEl) {
+    var isNarrow = window.matchMedia("(max-width: 760px)").matches;
+    if (isNarrow) {
+      poisEl.classList.add("collapsed");
+      poiToggle.setAttribute("aria-expanded", "false");
+    }
+    poiToggle.addEventListener("click", function () {
+      var collapsed = poisEl.classList.toggle("collapsed");
+      poiToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    });
+  }
+
+  stage.addEventListener("pointermove", function (e) {
+    if (!ready || !poi || e.pointerType === "touch") return;
+    var rect = stage.getBoundingClientRect();
+    var idx = poiAt(e.clientX - rect.left, e.clientY - rect.top);
+    if (idx >= 0) {
+      hoverPoi = idx;
+      showTip(idx, e.clientX - rect.left, e.clientY - rect.top);
+      canvas.style.cursor = "pointer";
+    } else {
+      hideTip();
+      canvas.style.cursor = "";
+    }
+  }, { passive: true });
+
+  stage.addEventListener("pointerleave", function () {
+    hideTip();
+    canvas.style.cursor = "";
+  });
+
   function frame(now) {
     requestAnimationFrame(frame);
     if (!ready || !running || document.hidden) {
@@ -1832,7 +2127,17 @@
     var dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0.016;
     lastFrame = now;
 
-    if (!dragging && !pinching) {
+    if (fly) {
+      var fk = clamp((now - fly.t0) / fly.dur, 0, 1);
+      var fe = fk < 0.5 ? 2 * fk * fk : 1 - Math.pow(-2 * fk + 2, 2) / 2;
+      orbit = slerpQ(fly.from, fly.to, fe);
+      dist = fly.d0 + (fly.d1 - fly.d0) * fe;
+      targetDist = dist;
+      syncSlider();
+      if (fk >= 1) fly = null;
+    }
+
+    if (!dragging && !pinching && !fly) {
       if (Math.abs(vyaw) > 0.00002 || Math.abs(vpitch) > 0.00002) {
         rotateOrbit(vyaw, vpitch);
         vyaw *= 0.94;
@@ -1845,10 +2150,13 @@
     }
     if (!reduceMotion) cloudSpin += dt * (autoSpin ? 0.012 : 0.004);
 
-    dist += (targetDist - dist) * Math.min(1, dt * 9);
-    if (Math.abs(targetDist - dist) < 0.0004) dist = targetDist;
+    if (!fly) {
+      dist += (targetDist - dist) * Math.min(1, dt * 9);
+      if (Math.abs(targetDist - dist) < 0.0004) dist = targetDist;
+    }
 
     draw();
+    drawMarkers();
     updateLabels();
     updateAlt();
   }
@@ -1868,6 +2176,10 @@
   canvas.addEventListener("pointerdown", function (e) {
     if (!ready) return;
     hideHint();
+    fly = null;
+    pressX = e.clientX;
+    pressY = e.clientY;
+    pressT = Date.now();
     if (canvas.setPointerCapture) {
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     }
@@ -1924,6 +2236,14 @@
     } else if (pointerCount() === 0) {
       dragging = false;
       pinching = false;
+      if (poi && e.type === "pointerup") {
+        var moved = Math.abs(e.clientX - pressX) + Math.abs(e.clientY - pressY);
+        if (moved < 6 && Date.now() - pressT < 600) {
+          var rect = stage.getBoundingClientRect();
+          var idx = poiAt(e.clientX - rect.left, e.clientY - rect.top);
+          if (idx >= 0) flyToPoi(idx);
+        }
+      }
     }
   }
   canvas.addEventListener("pointerup", endPointer);
@@ -2052,6 +2372,7 @@
       lastFrame = 0;
       requestAnimationFrame(frame);
       setTimeout(hideHint, 9000);
+      loadPois();
 
       // 异步加载真实提瓦特地图像素纹理
       function loadTeyvatImg(src, onDone) {
@@ -2246,6 +2567,12 @@
           : "3D 星球初始化失败，已切换到 2D 兼容星球。点击重试；若仍失败，请更新浏览器或开启硬件加速。";
       }
       startSoftGlobe();
+    }
+    var pois = document.getElementById("planetPois");
+    if (pois) pois.hidden = true;
+    if (markerCanvas && markerCanvas.getContext) {
+      var mctx0 = markerCanvas.getContext("2d");
+      if (mctx0) mctx0.clearRect(0, 0, markerCanvas.width, markerCanvas.height);
     }
     resize();
   }
